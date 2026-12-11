@@ -48,7 +48,8 @@ object DirectApi {
         val out = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val mid = o.optString("songmid").ifBlank { continue }
+            val mid = o.optString("songmid")
+            if (mid.isBlank()) continue
             val artists = mutableListOf<String>()
             o.optJSONArray("singer")?.let { arr ->
                 for (j in 0 until arr.length()) arr.optJSONObject(j)?.optString("name")?.takeIf { it.isNotBlank() }?.let { artists.add(it) }
@@ -76,7 +77,8 @@ object DirectApi {
         val out = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val rid = o.optString("MUSICRID").removePrefix("MUSIC_").ifBlank { continue }
+            val rid = o.optString("MUSICRID").removePrefix("MUSIC_")
+            if (rid.isBlank()) continue
             out.add(
                 UnifiedSong(
                     canonicalId = "kw_$rid", source = MusicSource.KUWO, nativeId = rid,
@@ -97,7 +99,8 @@ object DirectApi {
         val out = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val id = o.optString("id").ifBlank { continue }
+            val id = o.optString("id")
+            if (id.isBlank()) continue
             val artists = mutableListOf<String>()
             o.optJSONArray("artists")?.let { arr ->
                 for (j in 0 until arr.length()) arr.optJSONObject(j)?.optString("name")?.takeIf { it.isNotBlank() }?.let { artists.add(it) }
@@ -125,7 +128,8 @@ object DirectApi {
         val out = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val hash = o.optString("hash").ifBlank { continue }
+            val hash = o.optString("hash")
+            if (hash.isBlank()) continue
             out.add(
                 UnifiedSong(
                     canonicalId = "kg_$hash", source = MusicSource.KUGOU, nativeId = hash,
@@ -149,7 +153,8 @@ object DirectApi {
         val out = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val id = o.optString("songId").ifBlank { o.optString("id") }.ifBlank { continue }
+            val id = o.optString("songId").ifBlank { o.optString("id") }
+            if (id.isBlank()) continue
             val artists = mutableListOf<String>()
             o.optJSONArray("singers")?.let { arr ->
                 for (j in 0 until arr.length()) arr.optJSONObject(j)?.optString("name")?.takeIf { it.isNotBlank() }?.let { artists.add(it) }
@@ -193,7 +198,8 @@ object DirectApi {
         val out = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val bvid = o.optString("bvid").ifBlank { continue }
+            val bvid = o.optString("bvid")
+            if (bvid.isBlank()) continue
             val dur = o.optString("duration") // "m:ss"
             val sec = dur.split(":").let { parts ->
                 if (parts.size == 2) (parts[0].toIntOrNull() ?: 0) * 60 + (parts[1].toIntOrNull() ?: 0) else 0
@@ -275,7 +281,8 @@ object DirectApi {
         val out = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val mid = o.optString("mid").ifBlank { continue }
+            val mid = o.optString("mid")
+            if (mid.isBlank()) continue
             val artists = mutableListOf<String>()
             o.optJSONArray("singer")?.let { arr ->
                 for (j in 0 until arr.length()) arr.optJSONObject(j)?.optString("name")?.takeIf { it.isNotBlank() }?.let { artists.add(it) }
@@ -313,7 +320,8 @@ object DirectApi {
         val out = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val rid = o.optString("rid").ifBlank { continue }
+            val rid = o.optString("rid")
+            if (rid.isBlank()) continue
             out.add(
                 UnifiedSong(
                     canonicalId = "kw_$rid", source = MusicSource.KUWO, nativeId = rid,
@@ -350,7 +358,8 @@ object DirectApi {
         val out = mutableListOf<UnifiedPlaylist>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val id = o.optString("dissid").ifBlank { continue }
+            val id = o.optString("dissid")
+            if (id.isBlank()) continue
             out.add(
                 UnifiedPlaylist(
                     canonicalId = "qq_pl_$id", source = MusicSource.QQ, title = o.optString("dissname"),
@@ -372,7 +381,8 @@ object DirectApi {
         val out = mutableListOf<UnifiedPlaylist>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val id = o.optString("id").ifBlank { continue }
+            val id = o.optString("id")
+            if (id.isBlank()) continue
             out.add(
                 UnifiedPlaylist(
                     canonicalId = "kw_pl_$id", source = MusicSource.KUWO, title = o.optString("name"),
@@ -394,7 +404,8 @@ object DirectApi {
         val out = mutableListOf<UnifiedPlaylist>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val id = o.optString("id").ifBlank { continue }
+            val id = o.optString("id")
+            if (id.isBlank()) continue
             out.add(
                 UnifiedPlaylist(
                     canonicalId = "ne_pl_$id", source = MusicSource.NETEASE, title = o.optString("name"),
@@ -431,7 +442,8 @@ object DirectApi {
         val songs = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val mid = o.optString("songmid").ifBlank { continue }
+            val mid = o.optString("songmid")
+            if (mid.isBlank()) continue
             val artists = mutableListOf<String>()
             o.optJSONArray("singer")?.let { arr ->
                 for (j in 0 until arr.length()) arr.optJSONObject(j)?.optString("name")?.takeIf { it.isNotBlank() }?.let { artists.add(it) }
@@ -458,7 +470,8 @@ object DirectApi {
         val songs = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val rid = o.optString("rid").ifBlank { continue }
+            val rid = o.optString("rid")
+            if (rid.isBlank()) continue
             songs.add(
                 UnifiedSong(
                     canonicalId = "kw_$rid", source = MusicSource.KUWO, nativeId = rid,
@@ -530,7 +543,8 @@ object DirectApi {
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
             val info = o.optJSONObject("songInfo") ?: o
-            val mid = info.optString("mid").ifBlank { continue }
+            val mid = info.optString("mid")
+            if (mid.isBlank()) continue
             out.add(
                 UnifiedSong(
                     canonicalId = "qq_$mid", source = MusicSource.QQ, nativeId = mid,

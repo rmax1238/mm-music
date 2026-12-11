@@ -135,7 +135,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         store.accentIndex = accentIndex
     }
 
-    fun setSource(s: MusicSource) {
+    fun selectSource(s: MusicSource) {
         source = s
         store.defaultSource = s
         searchSource = s
@@ -227,7 +227,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setSearchSource(s: MusicSource) {
+    fun selectSearchSource(s: MusicSource) {
         searchSource = s
         loadHotWords()
         if (query.isNotBlank()) search(query)

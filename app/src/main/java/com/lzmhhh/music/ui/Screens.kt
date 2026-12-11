@@ -572,7 +572,7 @@ fun SearchScreen(vm: MusicViewModel) {
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = AppTheme.Text2) },
             )
         }
-        SourceTabRow(SEARCH_SOURCES, vm.searchSource, vm.accent) { vm.setSearchSource(it) }
+        SourceTabRow(SEARCH_SOURCES, vm.searchSource, vm.accent) { vm.selectSearchSource(it) }
         if (vm.searchResults.isEmpty() && !vm.searchLoading) {
             Text("热门搜索", color = AppTheme.Text0, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp, 8.dp))
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {

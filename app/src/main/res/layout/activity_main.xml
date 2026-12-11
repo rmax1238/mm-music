@@ -1,21 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 未使用：v1.1.0 起 UI 全部为 Compose（MainActivity.setContent），本文件仅保留以避免资源引用断裂 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#161920">
-
-    <WebView
-        android:id="@+id/webView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
-    <ProgressBar
-        android:id="@+id/progressBar"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:max="100"
-        android:visibility="gone" />
-
-</FrameLayout>
+    android:background="#161920" />

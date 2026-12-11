@@ -1,212 +1,248 @@
 package com.lzmhhh.music
 
-import android.annotation.SuppressLint
-import android.content.Intent
-import android.graphics.Color
-import android.net.Uri
 import android.os.Bundle
-import android.view.View
-import android.webkit.CookieManager
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.FrameLayout
-import android.widget.ProgressBar
-import androidx.activity.OnBackPressedCallback
-import androidx.activity.SystemBarStyle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.lzmhhh.music.ui.AppTheme
+import com.lzmhhh.music.ui.ChartDetailScreen
+import com.lzmhhh.music.ui.ChartsScreen
+import com.lzmhhh.music.ui.FullPlayer
+import com.lzmhhh.music.ui.HomeScreen
+import com.lzmhhh.music.ui.MineScreen
+import com.lzmhhh.music.ui.MiniPlayer
+import com.lzmhhh.music.ui.MusicViewModel
+import com.lzmhhh.music.ui.PlaylistDetailScreen
+import com.lzmhhh.music.ui.PlaylistsScreen
+import com.lzmhhh.music.ui.QueueSheet
+import com.lzmhhh.music.ui.SearchScreen
+import com.lzmhhh.music.ui.SingerDetailScreen
+import com.lzmhhh.music.ui.SingersScreen
+import com.lzmhhh.music.ui.Tab
+import kotlinx.coroutines.delay
 
-class MainActivity : AppCompatActivity() {
-
-    private lateinit var rootContainer: FrameLayout
-    private lateinit var webView: WebView
-    private lateinit var progressBar: ProgressBar
-
-    companion object {
-        private const val TARGET_URL = "https://music.lzmhhh.com/"
-        private const val DEFAULT_DARK_BG = "#161920"
-
-        private val THEME_SYNC_JS = """
-            (function() {
-                if (window.__androidThemeSyncInstalled) return;
-                window.__androidThemeSyncInstalled = true;
-
-                function parseRgba(str) {
-                    if (!str) return null;
-                    var m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-                    if (!m) return null;
-                    var a = m[4] === undefined ? 1 : parseFloat(m[4]);
-                    if (a < 0.5) return null;
-                    return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
-                }
-
-                function detectTopColor() {
-                    var el = document.elementFromPoint(Math.floor(window.innerWidth / 2), 2);
-                    while (el && el !== document) {
-                        var rgb = parseRgba(getComputedStyle(el).backgroundColor);
-                        if (rgb) return rgb;
-                        el = el.parentElement;
-                    }
-                    return parseRgba(getComputedStyle(document.body).backgroundColor)
-                        || parseRgba(getComputedStyle(document.documentElement).backgroundColor);
-                }
-
-                function sync() {
-                    var rgb = detectTopColor();
-                    if (rgb && window.AndroidTheme) {
-                        window.AndroidTheme.updateSystemBars(rgb[0], rgb[1], rgb[2]);
-                    }
-                }
-
-                sync();
-                setTimeout(sync, 400);
-                setTimeout(sync, 1200);
-
-                var observer = new MutationObserver(function() {
-                    setTimeout(sync, 120);
-                });
-                observer.observe(document.documentElement, {
-                    attributes: true,
-                    attributeFilter: ['class', 'style', 'data-theme']
-                });
-                if (document.body) {
-                    observer.observe(document.body, {
-                        attributes: true,
-                        attributeFilter: ['class', 'style', 'data-theme']
-                    });
-                }
-            })();
-        """.trimIndent()
-    }
-
-    inner class ThemeBridge {
-        @JavascriptInterface
-        fun updateSystemBars(r: Int, g: Int, b: Int) {
-            val color = Color.rgb(r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255))
-            val luminance = 0.299 * r + 0.587 * g + 0.114 * b
-            val isLightBg = luminance > 160
-            runOnUiThread {
-                applySystemBarAppearance(color, isLightBg)
-            }
-        }
-    }
-
-    private fun applySystemBarAppearance(bgColor: Int, isLightBg: Boolean) {
-        rootContainer.setBackgroundColor(bgColor)
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.isAppearanceLightStatusBars = isLightBg
-        controller.isAppearanceLightNavigationBars = isLightBg
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
+/**
+ * 明明音乐 v1.1.0 — 原生 UI（Compose），不再使用 WebView。
+ * 数据：脚本内置直连为主，lzmhhh 为替补（见 data/MusicRepository）。
+ */
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-        )
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-
-        rootContainer = findViewById(R.id.rootContainer)
-        webView = findViewById(R.id.webView)
-        progressBar = findViewById(R.id.progressBar)
-
-        val defaultBg = Color.parseColor(DEFAULT_DARK_BG)
-        applySystemBarAppearance(defaultBg, isLightBg = false)
-        webView.setBackgroundColor(defaultBg)
-
-        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, windowInsets ->
-            val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            windowInsets
-        }
-
-        val settings = webView.settings
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        settings.databaseEnabled = true
-        settings.mediaPlaybackRequiresUserGesture = false
-        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-        settings.cacheMode = WebSettings.LOAD_DEFAULT
-        settings.useWideViewPort = true
-        settings.loadWithOverviewMode = true
-        settings.allowFileAccess = true
-        settings.allowContentAccess = true
-
-        CookieManager.getInstance().apply {
-            setAcceptCookie(true)
-            setAcceptThirdPartyCookies(webView, true)
-        }
-
-        webView.addJavascriptInterface(ThemeBridge(), "AndroidTheme")
-
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView?,
-                request: WebResourceRequest?
-            ): Boolean {
-                val url = request?.url ?: return false
-                val scheme = url.scheme?.lowercase()
-                if (scheme == "http" || scheme == "https") {
-                    return false
-                }
-                return try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString())))
-                    true
-                } catch (_: Exception) {
-                    true
-                }
-            }
-
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-                view?.evaluateJavascript(THEME_SYNC_JS, null)
+        setContent {
+            val vm: MusicViewModel = viewModel()
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = vm.accent,
+                    background = AppTheme.Bg0,
+                    surface = AppTheme.Bg1,
+                    onBackground = AppTheme.Text0,
+                    onSurface = AppTheme.Text0,
+                ),
+            ) {
+                MainScreen(vm)
             }
         }
+    }
+}
 
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                if (newProgress in 1..99) {
-                    progressBar.visibility = View.VISIBLE
-                    progressBar.progress = newProgress
-                } else {
-                    progressBar.visibility = View.GONE
-                }
-            }
+@Composable
+fun MainScreen(vm: MusicViewModel) {
+    // 首次进入各 tab 时懒加载数据
+    LaunchedEffect(vm.tab) {
+        when (vm.tab) {
+            Tab.SINGERS -> if (vm.singers.isEmpty()) vm.loadSingers()
+            Tab.PLAYLISTS -> if (vm.squarePlaylists.isEmpty()) vm.loadSquare(reset = true)
+            Tab.CHARTS -> if (vm.chartList.isEmpty()) vm.loadCharts()
+            else -> Unit
         }
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                }
-            }
-        })
-
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState)
-        } else {
-            webView.loadUrl(TARGET_URL)
+    }
+    // Toast 自动消失
+    val toast = vm.toast
+    LaunchedEffect(toast) {
+        if (toast != null) {
+            delay(2500)
+            vm.clearToast()
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        webView.saveState(outState)
+    Box(Modifier.fillMaxSize().background(AppTheme.Bg0)) {
+        Column(Modifier.fillMaxSize()) {
+            TopBar(vm)
+            Box(Modifier.weight(1f)) {
+                when {
+                    vm.searchOpen -> SearchScreen(vm)
+                    vm.detailPlaylist != null -> PlaylistDetailScreen(vm, vm.detailPlaylist!!)
+                    vm.detailSinger != null -> SingerDetailScreen(vm, vm.detailSinger!!)
+                    vm.chartDetail != null -> ChartDetailScreen(vm, vm.chartDetail!!.first)
+                    else -> when (vm.tab) {
+                        Tab.HOME -> HomeScreen(vm)
+                        Tab.CHARTS -> ChartsScreen(vm)
+                        Tab.PLAYLISTS -> PlaylistsScreen(vm)
+                        Tab.SINGERS -> SingersScreen(vm)
+                        Tab.MINE -> MineScreen(vm)
+                    }
+                }
+            }
+            if (vm.currentSong != null) MiniPlayer(vm)
+            BottomNav(vm)
+        }
+        // Toast 浮层
+        if (toast != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 140.dp, start = 32.dp, end = 32.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xCC2C2C2E))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Text(toast, color = AppTheme.Text0, fontSize = 13.sp)
+            }
+        }
+        if (vm.fullPlayerOpen) FullPlayer(vm)
+        if (vm.queueOpen) QueueSheet(vm)
     }
+}
 
-    override fun onDestroy() {
-        webView.destroy()
-        super.onDestroy()
+/** 顶栏：品牌 logo（点按循环强调色）+ 搜索框 + 游客头像 */
+@Composable
+fun TopBar(vm: MusicViewModel) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(vm.accent)
+                .clickable { vm.cycleAccent() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("明", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text("明明音乐", color = AppTheme.Text0, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "千万正版曲库 · 无损音质 · 畅听无限",
+                color = AppTheme.Text2, fontSize = 11.sp,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(AppTheme.Glass)
+                .clickable { vm.searchOpen = true }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Search, contentDescription = null, tint = AppTheme.Text2, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("歌曲、歌手、歌单", color = AppTheme.Text2, fontSize = 13.sp)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(AppTheme.Bg2)
+                .clickable { vm.showToast("游客模式，暂不支持 QQ 登录") },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("游", color = AppTheme.Text0, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** 底部导航：推荐 / 排行榜 / 歌单 / 歌手 / 我的 */
+@Composable
+fun BottomNav(vm: MusicViewModel) {
+    val items: List<Triple<Tab, ImageVector, String>> = listOf(
+        Triple(Tab.HOME, Icons.Filled.Home, "推荐"),
+        Triple(Tab.CHARTS, Icons.Filled.Leaderboard, "排行榜"),
+        Triple(Tab.PLAYLISTS, Icons.Filled.QueueMusic, "歌单"),
+        Triple(Tab.SINGERS, Icons.Filled.Person, "歌手"),
+        Triple(Tab.MINE, Icons.Filled.AccountCircle, "我的"),
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppTheme.Bg1)
+            .navigationBarsPadding()
+            .padding(vertical = 6.dp),
+    ) {
+        items.forEach { (tab, icon, label) ->
+            val selected = vm.tab == tab && !vm.searchOpen && vm.detailPlaylist == null &&
+                vm.detailSinger == null && vm.chartDetail == null
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable {
+                        vm.tab = tab
+                        vm.searchOpen = false
+                        vm.detailPlaylist = null
+                        vm.detailSinger = null
+                        vm.chartDetail = null
+                    }
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    icon, contentDescription = label,
+                    tint = if (selected) vm.accent else AppTheme.Text2,
+                    modifier = Modifier.size(24.dp),
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    label,
+                    color = if (selected) vm.accent else AppTheme.Text2,
+                    fontSize = 11.sp,
+                )
+            }
+        }
     }
 }

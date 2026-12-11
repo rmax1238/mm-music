@@ -106,7 +106,10 @@ fun MainScreen(vm: MusicViewModel) {
 
     Box(Modifier.fillMaxSize().background(AppTheme.Bg0)) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(vm)
+            // 搜索页自带搜索框、详情页自带返回栏，顶栏在这些页面会重复出现并挤占空间，故隐藏
+            if (!vm.searchOpen && vm.detailPlaylist == null && vm.detailSinger == null && vm.chartDetail == null) {
+                TopBar(vm)
+            }
             Box(Modifier.weight(1f)) {
                 when {
                     vm.searchOpen -> SearchScreen(vm)
@@ -143,14 +146,16 @@ fun MainScreen(vm: MusicViewModel) {
     }
 }
 
-/** 顶栏：品牌 logo（点按循环强调色）+ 搜索框 + 游客头像 */
+/** 顶栏：品牌 logo + 单行标题 + 搜索框 + 游客头像（总高约 56dp）。
+ * 旧版在标题下放了副标题 "千万正版曲库 · 无损音质 · 畅听无限"，窄屏上会折成 3 行，
+ * 把顶栏撑得巨大还把搜索框挤扁 —— 已删掉副标题，标题强制单行省略。 */
 @Composable
 fun TopBar(vm: MusicViewModel) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -164,15 +169,14 @@ fun TopBar(vm: MusicViewModel) {
             Text("明", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text("明明音乐", color = AppTheme.Text0, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "千万正版曲库 · 无损音质 · 畅听无限",
-                color = AppTheme.Text2, fontSize = 11.sp,
-            )
-        }
+        Text(
+            "明明音乐", color = AppTheme.Text0, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(10.dp))
         Box(
             modifier = Modifier
+                .weight(1f)
                 .clip(RoundedCornerShape(999.dp))
                 .background(AppTheme.Glass)
                 .clickable { vm.searchOpen = true }
@@ -181,7 +185,10 @@ fun TopBar(vm: MusicViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Search, contentDescription = null, tint = AppTheme.Text2, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("歌曲、歌手、歌单", color = AppTheme.Text2, fontSize = 13.sp)
+                Text(
+                    "歌曲、歌手、歌单", color = AppTheme.Text2, fontSize = 13.sp,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
             }
         }
         Spacer(Modifier.width(10.dp))

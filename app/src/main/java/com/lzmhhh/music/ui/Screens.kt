@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -62,13 +63,28 @@ val SEARCH_SOURCES = listOf(
     MusicSource.KUGOU, MusicSource.MIGU, MusicSource.BILIBILI,
 )
 
+/** 顶部氛围光：当前强调色的低透明度渐变，铺在首页/搜索页顶部，打破纯黑平铺（仍是深色主题） */
+@Composable
+fun ScreenTopGlow(accent: Color) {
+    Box(
+        Modifier.fillMaxWidth().height(240.dp)
+            .background(
+                Brush.verticalGradient(
+                    listOf(accent.copy(alpha = 0.16f), accent.copy(alpha = 0.05f), Color.Transparent),
+                ),
+            ),
+    )
+}
+
 /** 首页：今日推荐 3 卡 + 推荐歌单 + 官方榜单 */
 @Composable
 fun HomeScreen(vm: MusicViewModel) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().background(AppTheme.Bg0),
-        contentPadding = PaddingValues(bottom = 16.dp),
-    ) {
+    Box(Modifier.fillMaxSize().background(AppTheme.Bg0)) {
+        ScreenTopGlow(vm.accent)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 16.dp),
+        ) {
         item {
             SectionHeader(vm.dailyTitle)
             LazyRow(
@@ -157,6 +173,7 @@ fun HomeScreen(vm: MusicViewModel) {
                 }
             }
         }
+    }
     }
 }
 
@@ -546,7 +563,9 @@ fun SettingsRow(label: String, value: String, onClick: () -> Unit) {
 @Composable
 fun SearchScreen(vm: MusicViewModel) {
     var text by remember { mutableStateOf(vm.query) }
-    Column(Modifier.fillMaxSize().background(AppTheme.Bg0)) {
+    Box(Modifier.fillMaxSize().background(AppTheme.Bg0)) {
+        ScreenTopGlow(vm.accent)
+        Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.searchOpen = false }) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = AppTheme.Text0)
@@ -602,6 +621,7 @@ fun SearchScreen(vm: MusicViewModel) {
                     onToggleFavorite = { vm.toggleFavorite(it) },
                 )
             }
+        }
         }
     }
 }

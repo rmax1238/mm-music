@@ -4,9 +4,10 @@ import androidx.compose.ui.graphics.Color
 
 /** 设计语言：复刻 page.html 的 CSS 变量 */
 object AppTheme {
-    val Bg0 = Color(0xFF000000)
-    val Bg1 = Color(0xFF0A0A0A)
-    val Bg2 = Color(0xFF1C1C1E)
+    // 深色但不纯黑：旧版 Bg0 是纯 #000000，空态下整屏像黑洞；整体抬亮一档，卡片才读得出层次
+    val Bg0 = Color(0xFF0B0B0F)
+    val Bg1 = Color(0xFF121217)
+    val Bg2 = Color(0xFF1F1F26)
     val Elevated = Color(0xFF2C2C2E)
     val Glass = Color(0x14FFFFFF)
     val GlassStrong = Color(0x9E2C2C30)

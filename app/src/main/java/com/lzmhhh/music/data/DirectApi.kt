@@ -36,37 +36,110 @@ object DirectApi {
         }
     }
 
-    fun qqSearch(keyword: String, page: Int, limit: Int): List<UnifiedSong> {
-        val param = JSONObject().apply {
-            put("query", keyword)
-            put("page_num", page)
-            put("num_per_page", limit)
-            put("searchid", System.currentTimeMillis().toString())
+    /** QQ musicu 搜索专用：comm 按 Mobile/Desktop 区分，且 req 与 req_1 必须同体（脚本 searchPlaylists 的 postSearch）。 */
+    private fun qqMusicuSearch(method: String, mobileComm: Boolean, param: JSONObject): JSONObject? {
+        val comm = JSONObject().apply {
+            if (mobileComm) {
+                put("ct", 11); put("cv", 10030020); put("g_tk", 5381); put("uin", "0")
+                put("format", "json"); put("platform", "h5"); put("needNewCode", 1)
+            } else {
+                put("ct", 24); put("cv", 0); put("g_tk", 5381); put("uin", "0")
+                put("format", "json"); put("platform", "yqq.json")
+            }
         }
-        val data = qqMusicu("music.search.SearchServer", "DoSearchForQQMusicMobi", param) ?: return emptyList()
-        val list = data.optJSONObject("song")?.optJSONArray("list") ?: return emptyList()
+        val req = JSONObject().apply {
+            put("module", "music.search.SearchCgiService")
+            put("method", method)
+            put("param", param)
+        }
+        val body = JSONObject().apply {
+            put("comm", comm)
+            put("req", req)
+            put("req_1", req)
+        }
+        val raw = Http.postJson("https://u.y.qq.com/cgi-bin/musicu.fcg?_=${System.currentTimeMillis()}", body) ?: return null
+        return Http.parseJson(raw)
+    }
+
+    /** 从 musicu 响应里挖 song.list：req_0 / req_1 / 裸 data 几种形态都试。 */
+    private fun digMusicuSongList(root: JSONObject?): JSONArray? {
+        if (root == null) return null
+        val candidates = listOf(
+            root.optJSONObject("req_0")?.optJSONObject("data"),
+            root.optJSONObject("req_1")?.optJSONObject("data"),
+            root.optJSONObject("data"),
+            root,
+        )
+        for (d in candidates) {
+            if (d == null) continue
+            d.optJSONObject("song")?.optJSONArray("list")?.let { if (it.length() > 0) return it }
+            d.optJSONObject("body")?.optJSONObject("song")?.optJSONArray("list")?.let { if (it.length() > 0) return it }
+        }
+        return null
+    }
+
+    /** QQ 歌曲行解析：同时兼容 client_search_cp（new_json=1：mid/name/file.media_mid）与 musicu（songmid/songname/media_mid）。 */
+    private fun parseQqSongList(list: JSONArray): List<UnifiedSong> {
         val out = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val mid = o.optString("songmid")
+            val mid = o.optString("mid").ifBlank { o.optString("songmid") }
             if (mid.isBlank()) continue
+            val title = o.optString("name").ifBlank { o.optString("songname").ifBlank { o.optString("title") } }
             val artists = mutableListOf<String>()
             o.optJSONArray("singer")?.let { arr ->
                 for (j in 0 until arr.length()) arr.optJSONObject(j)?.optString("name")?.takeIf { it.isNotBlank() }?.let { artists.add(it) }
             }
-            val albumMid = o.optJSONObject("album")?.optString("mid") ?: ""
+            val albumObj = o.optJSONObject("album")
+            val albumMid = albumObj?.optString("mid") ?: ""
+            val fileObj = o.optJSONObject("file")
+            val mediaMid = fileObj?.optString("media_mid").orEmpty()
+                .ifBlank { fileObj?.optString("strMediaMid").orEmpty() }
+                .ifBlank { o.optString("media_mid") }.ifBlankOrNull()
             out.add(
                 UnifiedSong(
                     canonicalId = "qq_$mid", source = MusicSource.QQ, nativeId = mid,
-                    title = stripHtml(o.optString("songname")), artists = artists,
-                    album = o.optJSONObject("album")?.optString("name") ?: "",
+                    title = stripHtml(title), artists = artists,
+                    album = albumObj?.optString("name") ?: "",
                     coverUrl = normalizeCover("https://y.gtimg.cn/music/photo_new/T001R300x300M000${albumMid}.jpg"),
                     durationSec = o.optInt("interval"),
-                    mediaMid = o.optString("media_mid").ifBlankOrNull(),
+                    mediaMid = mediaMid,
                 ),
             )
         }
         return out
+    }
+
+    fun qqSearch(keyword: String, page: Int, limit: Int): List<UnifiedSong> {
+        // 1) 主：client_search_cp（脚本 API._searchByType，实测 200 返回 “明明就” 5 条）
+        //    注意：new_json=1 时字段是 mid/name/file.media_mid，不是 songmid/songname。
+        val cpUrl = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w=${Http.encode(keyword)}" +
+            "&format=json&p=$page&n=$limit&new_json=1&cr=1&g_tk=5381&aggr=1&catZhida=1&t=0"
+        val cpJson = Http.parseJson(Http.get(cpUrl))
+        val cpList = cpJson?.optJSONObject("data")?.optJSONObject("song")?.optJSONArray("list")
+        if (cpList != null && cpList.length() > 0) {
+            val out = parseQqSongList(cpList)
+            if (out.isNotEmpty()) return out
+        }
+        // 2) 备：musicu SearchCgiService（脚本 searchPlaylists 的 postSearch 链）
+        val searchId = System.currentTimeMillis().toString() + (Math.random() * 1_000_000).toInt().toString()
+        val param = JSONObject().apply {
+            put("grp", 1); put("num_per_page", limit); put("page_num", page)
+            put("query", keyword); put("search_type", 3); put("highlight", 0)
+            put("nqc_flag", 0); put("searchid", searchId)
+        }
+        for ((method, mobile) in listOf(
+            "DoSearchForQQMusicMobile" to true,
+            "DoSearchForQQMusicDesktop" to false,
+            "DoSearchForQQMusicMobile" to false,
+        )) {
+            val list = digMusicuSongList(qqMusicuSearch(method, mobile, param))
+            if (list != null && list.length() > 0) {
+                val out = parseQqSongList(list)
+                if (out.isNotEmpty()) return out
+            }
+        }
+        return emptyList()
     }
 
     fun kuwoSearch(keyword: String, page: Int, limit: Int): List<UnifiedSong> {
@@ -120,28 +193,80 @@ object DirectApi {
         return out
     }
 
-    fun kugouSearch(keyword: String, page: Int, limit: Int): List<UnifiedSong> {
-        val url = "https://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=${Http.encode(keyword)}" +
-            "&page=$page&pagesize=$limit&showtype=10"
-        val json = Http.parseJson(Http.get(url)) ?: return emptyList()
-        val list = json.optJSONObject("data")?.optJSONArray("info") ?: return emptyList()
+    /** 酷狗歌曲行解析：兼容 mobilecdn/msearch（小写 hash/songname）与 song_search_v2（大写 FileHash/SongName）。 */
+    private fun parseKugouSongList(list: JSONArray): List<UnifiedSong> {
         val out = mutableListOf<UnifiedSong>()
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
-            val hash = o.optString("hash")
-            if (hash.isBlank()) continue
+            val hash = o.optString("FileHash").ifBlank { o.optString("filehash") }
+                .ifBlank { o.optString("HQFileHash") }.ifBlank { o.optString("hash") }
+                .ifBlank { o.optString("Hash") }
+            val name = o.optString("SongName").ifBlank { o.optString("songname") }
+                .ifBlank { o.optString("songName") }.ifBlank { o.optString("name") }
+            if (hash.isBlank() || name.isBlank()) continue
+            val singer = o.optString("SingerName").ifBlank { o.optString("singername") }
+                .ifBlank { o.optString("singerName") }.ifBlank { o.optString("choricSinger") }
+                .ifBlank { o.optString("singer") }
+            val album = o.optString("AlbumName").ifBlank { o.optString("album_name") }
+                .ifBlank { o.optString("albumName") }
+            val dur = secFromMsOrSec(o.optLong("Duration").takeIf { it != 0L } ?: o.optLong("duration").takeIf { it != 0L } ?: o.optLong("timeLength"))
+            val transCover = o.optJSONObject("trans_param")?.optString("union_cover").orEmpty()
+            val img = o.optString("img").ifBlank { o.optString("Image") }
+                .ifBlank { o.optString("album_img") }.ifBlank { transCover }
+            val isVip = o.optInt("IsVip") == 1 || o.optInt("isvip") == 1 || o.optInt("vip") == 1 ||
+                o.optInt("pay_type") > 0 || o.optInt("PayType") > 0 ||
+                (o.optInt("Privilege") > 0 && o.optInt("Privilege") != 8)
             out.add(
                 UnifiedSong(
                     canonicalId = "kg_$hash", source = MusicSource.KUGOU, nativeId = hash,
-                    title = stripHtml(o.optString("songname")), artists = splitArtists(o.optString("singername")),
-                    album = o.optString("album_name"),
-                    coverUrl = normalizeCover(o.optString("imgurl").replace("{size}", "240")),
-                    durationSec = o.optInt("duration"),
+                    title = stripHtml(name), artists = splitArtists(singer),
+                    album = stripHtml(album),
+                    coverUrl = normalizeCover(img.replace("{size}", "240")),
+                    durationSec = dur,
+                    isVip = isVip,
                     hash = hash,
                 ),
             )
         }
         return out
+    }
+
+    /** 酷狗列表挖取：(data.info || data.lists || data.list) || lists || info || list（脚本 pickList）。 */
+    private fun pickKugouList(json: JSONObject?): JSONArray? {
+        if (json == null) return null
+        val data = json.optJSONObject("data")
+        if (data != null) {
+            for (key in listOf("info", "lists", "list")) {
+                val arr = data.optJSONArray(key)
+                if (arr != null && arr.length() > 0) return arr
+            }
+        }
+        for (key in listOf("lists", "info", "list")) {
+            val arr = json.optJSONArray(key)
+            if (arr != null && arr.length() > 0) return arr
+        }
+        return null
+    }
+
+    fun kugouSearch(keyword: String, page: Int, limit: Int): List<UnifiedSong> {
+        val kw = Http.encode(keyword)
+        // 顺序：(a) mobilecdn showtype=1（实测本机 HTTP 000 已死，拦截器会快速失败）→
+        // (b) song_search_v2（实测 200，“明明就” total 480）→
+        // (c) msearch（实测 200）→ (d) mobileservice（实测 200）
+        val urls = listOf(
+            "https://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=$kw&page=$page&pagesize=$limit&showtype=1",
+            "https://songsearch.kugou.com/song_search_v2?keyword=$kw&page=$page&pagesize=$limit&userid=-1&clientver=&platform=WebFilter&filter=2&iscorrection=1&privilege_filter=0",
+            "https://msearch.kugou.com/api/v3/search/song?format=json&keyword=$kw&page=$page&pagesize=$limit&showtype=1",
+            "https://mobileservice.kugou.com/api/v3/search/song?format=json&keyword=$kw&page=$page&pagesize=$limit&showtype=1",
+        )
+        for (url in urls) {
+            val list = pickKugouList(Http.parseJson(Http.get(url)))
+            if (list != null && list.length() > 0) {
+                val out = parseKugouSongList(list)
+                if (out.isNotEmpty()) return out
+            }
+        }
+        return emptyList()
     }
 
     fun miguSearch(keyword: String, page: Int, limit: Int): List<UnifiedSong> {

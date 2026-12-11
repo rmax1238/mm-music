@@ -1,6 +1,8 @@
 <resources>
     <style name="Theme.LzmhhhMusic" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:statusBarColor">#182244</item>
-        <item name="android:navigationBarColor">#182244</item>
+        <item name="android:windowBackground">#161920</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
